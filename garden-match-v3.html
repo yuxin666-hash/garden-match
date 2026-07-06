@@ -1,0 +1,1498 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>叠叠花园</title>
+  <style>
+    :root {
+      --leaf: #24724a;
+      --leaf-dark: #145238;
+      --grass: #8ecf76;
+      --mint: #d8f4bd;
+      --soil: #8b5d38;
+      --wood: #b4773f;
+      --card: #fff8da;
+      --ink: #294233;
+      --tile-size: 54px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      overflow: hidden;
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+      background:
+        radial-gradient(circle at 22% 18%, rgba(255,255,255,.35), transparent 22%),
+        linear-gradient(160deg, #b9e889 0%, #79c96d 42%, #3e9b64 100%);
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      padding: 10px;
+    }
+
+    .game {
+      position: relative;
+      width: min(100vw, 430px);
+      height: min(100svh, 860px);
+      min-height: 620px;
+      overflow: hidden;
+      border-radius: 26px;
+      background:
+        radial-gradient(circle at 18% 14%, rgba(255,255,255,.22) 0 8px, transparent 9px),
+        radial-gradient(circle at 86% 21%, rgba(255,234,139,.28) 0 12px, transparent 13px),
+        linear-gradient(180deg, #b8e97e 0%, #81d66c 38%, #4aa768 100%);
+      box-shadow: 0 22px 60px rgba(22, 70, 37, .28);
+    }
+
+    .game::before,
+    .game::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      opacity: .52;
+    }
+
+    .game::before {
+      inset: 92px -40px auto -38px;
+      height: 86px;
+      background:
+        radial-gradient(ellipse at 18% 88%, #6bbb58 0 30%, transparent 31%),
+        radial-gradient(ellipse at 52% 92%, #559d52 0 24%, transparent 25%),
+        radial-gradient(ellipse at 78% 82%, #72ba60 0 29%, transparent 30%);
+    }
+
+    .game::after {
+      left: 24px;
+      right: 24px;
+      bottom: 116px;
+      height: 72px;
+      border-radius: 50%;
+      background: rgba(56, 118, 60, .16);
+      filter: blur(10px);
+    }
+
+    .hud {
+      position: relative;
+      z-index: 8;
+      display: grid;
+      grid-template-columns: 70px 1fr 126px;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 16px 8px;
+    }
+
+    .level-pill,
+    .counter,
+    .icon-button {
+      min-height: 42px;
+      border: 2px solid rgba(29, 92, 54, .34);
+      border-radius: 16px;
+      background: rgba(247, 255, 223, .84);
+      box-shadow: inset 0 -3px 0 rgba(39, 96, 55, .12), 0 5px 12px rgba(45, 91, 44, .14);
+    }
+
+    .level-pill {
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      color: #255b38;
+      font-size: 14px;
+    }
+
+    .title {
+      text-align: center;
+      line-height: 1.05;
+    }
+
+    .title strong {
+      display: block;
+      color: #175738;
+      font-size: 28px;
+      letter-spacing: 0;
+      text-shadow: 0 2px 0 rgba(255,255,255,.45);
+    }
+
+    .title span {
+      display: block;
+      margin-top: 6px;
+      color: rgba(27, 85, 52, .72);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .icon-button {
+      display: grid;
+      place-items: center;
+      border: 0;
+      cursor: pointer;
+      font-size: 23px;
+    }
+
+    .hud-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .hud-actions .icon-button {
+      min-width: 0;
+      min-height: 40px;
+      border-radius: 14px;
+      font-size: 18px;
+    }
+
+    .stats {
+      position: relative;
+      z-index: 8;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      padding: 0 16px 8px;
+    }
+
+    .counter {
+      min-width: 92px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 0 12px;
+      font-weight: 900;
+      font-size: 13px;
+    }
+
+    .counter.time-low {
+      color: #8a281f;
+      background: rgba(255, 234, 205, .92);
+      border-color: rgba(165, 69, 43, .42);
+      animation: pulseTime .72s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulseTime {
+      from { transform: scale(1); }
+      to { transform: scale(1.045); }
+    }
+
+    .board-wrap {
+      position: relative;
+      z-index: 3;
+      height: calc(100% - 246px);
+      min-height: 360px;
+      margin: 0 12px;
+      border-radius: 24px 24px 38px 38px;
+      background:
+        linear-gradient(90deg, transparent 0 12%, rgba(90, 156, 82, .32) 13% 17%, transparent 18% 82%, rgba(90, 156, 82, .32) 83% 87%, transparent 88%),
+        radial-gradient(ellipse at 50% 46%, #9ad267 0 42%, #7bbb59 43% 66%, transparent 67%),
+        linear-gradient(180deg, rgba(255,255,255,.22), rgba(55,118,60,.10));
+      box-shadow: inset 0 -18px 22px rgba(37, 97, 47, .13);
+    }
+
+    .level-two .board-wrap {
+      height: calc(100% - 232px);
+      margin: 0 4px;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .level-two .garden-path {
+      display: none;
+    }
+
+    .garden-path {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      top: 8px;
+      bottom: 8px;
+      border-radius: 50% 50% 46% 46%;
+      background:
+        repeating-linear-gradient(45deg, rgba(255,255,255,.11) 0 10px, rgba(255,255,255,0) 11px 24px),
+        radial-gradient(ellipse at 50% 48%, rgba(226, 197, 126, .45), rgba(128, 91, 47, .16) 64%, transparent 65%);
+      border: 2px dashed rgba(93, 117, 47, .26);
+      pointer-events: none;
+    }
+
+    .side-label {
+      position: absolute;
+      top: 42%;
+      width: 34px;
+      height: 120px;
+      display: none;
+      place-items: center;
+      color: rgba(35, 82, 40, .65);
+      font-weight: 900;
+      font-size: 12px;
+      writing-mode: vertical-rl;
+      border-radius: 18px;
+      background: rgba(238, 255, 209, .46);
+      pointer-events: none;
+    }
+
+    .level-two .side-label {
+      display: none;
+    }
+
+    .side-label.left {
+      left: 6px;
+    }
+
+    .side-label.right {
+      right: 6px;
+    }
+
+    .board {
+      position: absolute;
+      inset: 0;
+      overflow: visible;
+    }
+
+    .tile {
+      position: absolute;
+      width: var(--tile-size);
+      height: var(--tile-size);
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 14px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.7), rgba(255,255,255,0) 34%),
+        linear-gradient(150deg, #fff9dc, #f2d990);
+      box-shadow:
+        0 7px 0 #b67b41,
+        0 10px 16px rgba(65, 62, 38, .26),
+        inset 0 0 0 3px rgba(127, 83, 35, .16);
+      cursor: pointer;
+      transform: translate(-50%, -50%) rotate(var(--rot));
+      transition: transform .16s ease, filter .16s ease, opacity .16s ease;
+    }
+
+    .tile::before {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border-radius: 11px;
+      border: 2px solid rgba(151, 103, 43, .18);
+      pointer-events: none;
+    }
+
+    .tile:active {
+      transform: translate(-50%, -50%) translateY(4px) rotate(var(--rot)) scale(.96);
+      box-shadow:
+        0 3px 0 #a16634,
+        0 6px 10px rgba(65, 62, 38, .2),
+        inset 0 0 0 3px rgba(127, 83, 35, .16);
+    }
+
+    .tile.locked {
+      filter: saturate(.58) brightness(.67);
+      cursor: default;
+    }
+
+    .tile.available .tile-icon {
+      box-shadow:
+        0 0 0 3px rgba(255, 246, 153, .7),
+        0 6px 14px rgba(54, 110, 45, .2);
+    }
+
+    .tile.concealed.locked .tile-icon {
+      background:
+        repeating-linear-gradient(90deg, rgba(41, 76, 38, .28) 0 4px, rgba(255,255,255,.08) 4px 8px),
+        linear-gradient(150deg, #c4d49f, #6f875c);
+      box-shadow: inset 0 0 0 2px rgba(36, 66, 33, .28);
+    }
+
+    .tile.selected {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .tile-icon {
+      position: relative;
+      z-index: 1;
+      width: 82%;
+      height: 82%;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #fff 0 32%, rgba(255,255,255,0) 33%);
+      font-size: calc(var(--tile-size) * .45);
+      line-height: 1;
+    }
+
+    .face-card,
+    .photo-face {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--face-bg);
+      box-shadow:
+        inset 0 0 0 2px rgba(255,255,255,.72),
+        inset 0 -8px 12px rgba(54, 54, 32, .12);
+    }
+
+    .face-card::before {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border-radius: 50%;
+      background: rgba(255,255,255,.28);
+      pointer-events: none;
+    }
+
+    .face-emoji {
+      position: relative;
+      z-index: 1;
+      font-size: calc(var(--tile-size) * .52);
+      filter: drop-shadow(0 2px 1px rgba(50, 58, 30, .18));
+    }
+
+    .photo-face img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 10px;
+    }
+
+    .tray-area {
+      position: absolute;
+      z-index: 9;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 0 13px max(12px, env(safe-area-inset-bottom));
+    }
+
+    .tray {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+      height: 62px;
+      padding: 8px;
+      border-radius: 19px;
+      background:
+        linear-gradient(90deg, rgba(93, 51, 23, .14) 0 2px, transparent 2px 52px),
+        linear-gradient(180deg, #c98a4b, #88532e);
+      box-shadow: inset 0 5px 0 rgba(255,255,255,.2), 0 -5px 18px rgba(50, 84, 39, .17);
+    }
+
+    .slot {
+      min-width: 0;
+      border-radius: 12px;
+      background: rgba(69, 37, 20, .28);
+      box-shadow: inset 0 3px 7px rgba(48, 28, 16, .35);
+      display: grid;
+      place-items: center;
+    }
+
+    .slot .mini {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      background: linear-gradient(150deg, #fff8dd, #e9c678);
+      box-shadow: 0 3px 0 #8b5830;
+      font-size: 22px;
+      overflow: hidden;
+    }
+
+    .slot .mini img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .slot .mini .face-card,
+    .slot .mini .photo-face {
+      border-radius: 9px;
+    }
+
+    .slot .mini .face-emoji {
+      font-size: 25px;
+    }
+
+    .tools {
+      display: none;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .level-two .tools {
+      display: grid;
+    }
+
+    .tool {
+      height: 48px;
+      border: 0;
+      border-radius: 15px;
+      background: linear-gradient(180deg, #eff9ff, #97d8ee);
+      color: #21566b;
+      font-weight: 900;
+      font-size: 13px;
+      box-shadow: inset 0 -4px 0 rgba(45, 106, 128, .18), 0 5px 10px rgba(31, 75, 63, .17);
+      cursor: pointer;
+    }
+
+    .tool b {
+      display: block;
+      font-size: 19px;
+      line-height: 1.05;
+    }
+
+    .tool.used {
+      filter: grayscale(.9) opacity(.55);
+      cursor: default;
+    }
+
+    .toast {
+      position: absolute;
+      z-index: 15;
+      left: 50%;
+      bottom: 140px;
+      min-width: 160px;
+      max-width: 78%;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(24, 74, 45, .88);
+      color: #fffde9;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 800;
+      transform: translateX(-50%) translateY(12px);
+      opacity: 0;
+      pointer-events: none;
+      transition: .22s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .overlay {
+      position: absolute;
+      z-index: 30;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 22px;
+      background: rgba(22, 66, 38, .56);
+      backdrop-filter: blur(4px);
+    }
+
+    .overlay.show {
+      display: grid;
+    }
+
+    .modal {
+      width: min(100%, 330px);
+      padding: 18px;
+      border-radius: 24px;
+      background: #fff9e7;
+      text-align: center;
+      box-shadow: 0 22px 45px rgba(20, 51, 32, .35);
+    }
+
+    .modal h2 {
+      margin: 5px 0 10px;
+      font-size: 25px;
+      color: #196142;
+    }
+
+    .modal p {
+      margin: 0 0 14px;
+      color: rgba(41, 66, 51, .72);
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .modal img {
+      width: 100%;
+      max-height: 330px;
+      object-fit: cover;
+      border-radius: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 18px rgba(38, 57, 35, .18);
+    }
+
+    .primary {
+      width: 100%;
+      height: 46px;
+      border: 0;
+      border-radius: 15px;
+      background: linear-gradient(180deg, #ffd86d, #ef9f38);
+      color: #633714;
+      font-weight: 900;
+      font-size: 16px;
+      cursor: pointer;
+      box-shadow: inset 0 -4px 0 rgba(137, 76, 19, .2);
+    }
+
+    .start-screen {
+      position: absolute;
+      z-index: 40;
+      inset: 0;
+      display: grid;
+      align-content: center;
+      gap: 14px;
+      padding: 24px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.12), rgba(30, 94, 54, .24)),
+        radial-gradient(ellipse at 50% 36%, rgba(255, 249, 210, .7), rgba(255,255,255,0) 46%),
+        linear-gradient(160deg, #bce984, #59b56e 62%, #328553);
+    }
+
+    .start-screen.hidden {
+      display: none;
+    }
+
+    .start-card,
+    .rank-card {
+      border-radius: 22px;
+      padding: 18px;
+      background: rgba(255, 250, 226, .92);
+      box-shadow: 0 18px 36px rgba(23, 73, 42, .22), inset 0 0 0 2px rgba(255,255,255,.48);
+    }
+
+    .start-card h1 {
+      margin: 0 0 8px;
+      color: #165638;
+      font-size: 34px;
+      letter-spacing: 0;
+      text-align: center;
+    }
+
+    .story-text {
+      margin: 0;
+      color: rgba(40, 70, 48, .78);
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1.65;
+    }
+
+    .start-actions {
+      display: grid;
+      grid-template-columns: 1fr 54px;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .sound-toggle {
+      width: 54px;
+      height: 46px;
+      border: 0;
+      border-radius: 15px;
+      background: linear-gradient(180deg, #e8fff4, #8ad6b0);
+      color: #175738;
+      font-size: 22px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: inset 0 -4px 0 rgba(31, 109, 69, .18);
+    }
+
+    .rank-card h2 {
+      margin: 0 0 10px;
+      color: #215b3a;
+      font-size: 18px;
+    }
+
+    .rank-list {
+      display: grid;
+      gap: 7px;
+    }
+
+    .rank-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(117, 189, 93, .2);
+      color: #284837;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .rank-empty {
+      padding: 10px;
+      border-radius: 12px;
+      background: rgba(255,255,255,.48);
+      color: rgba(42, 70, 49, .65);
+      text-align: center;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    @media (max-width: 380px) {
+      :root {
+        --tile-size: 48px;
+      }
+
+      .title strong {
+        font-size: 24px;
+      }
+
+      .hud {
+        padding-top: 12px;
+      }
+
+      .board-wrap {
+        height: calc(100% - 236px);
+        margin: 0 8px;
+      }
+
+      .tray {
+        height: 57px;
+      }
+
+      .slot .mini {
+        width: 34px;
+        height: 34px;
+      }
+
+      .start-screen {
+        padding: 16px;
+      }
+
+      .start-card h1 {
+        font-size: 30px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game" id="game">
+    <section class="hud">
+      <div class="level-pill" id="levelText">第 1 关</div>
+      <div class="title">
+        <strong>叠叠花园</strong>
+        <span id="levelName">新手花圃</span>
+      </div>
+      <div class="hud-actions">
+        <button class="icon-button" id="menuBtn" title="返回菜单">⌂</button>
+        <button class="icon-button" id="restartBtn" title="重新开始">↻</button>
+        <button class="icon-button" id="musicBtn" title="音乐开关">♪</button>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="counter" id="timerBox">用时 <span id="timerText">00:00</span></div>
+      <div class="counter">剩余 <span id="remainCount">0</span></div>
+      <div class="counter">卡槽 <span id="trayCount">0/7</span></div>
+    </section>
+
+    <section class="board-wrap" id="boardWrap">
+      <div class="garden-path"></div>
+      <div class="side-label left">侧边花架</div>
+      <div class="side-label right">侧边花架</div>
+      <div class="board" id="board"></div>
+    </section>
+
+    <section class="tray-area">
+      <div class="tray" id="tray"></div>
+      <div class="tools" id="tools">
+        <button class="tool" data-tool="remove"><b>⇧</b>移出</button>
+        <button class="tool" data-tool="undo"><b>↶</b>撤回</button>
+        <button class="tool" data-tool="shuffle"><b>⟳</b>洗牌</button>
+      </div>
+    </section>
+
+    <div class="toast" id="toast"></div>
+
+    <section class="start-screen" id="startScreen">
+      <div class="start-card">
+        <h1>叠叠花园</h1>
+        <p class="story-text">
+          春天的花园被风吹乱了。第一关先整理小花圃，第二关把花架、草丛和照片卡全部归位，用时越短排名越高。
+        </p>
+        <div class="start-actions">
+          <button class="primary" id="startBtn">开始游戏</button>
+          <button class="sound-toggle" id="startMusicBtn" title="音乐开关">♪</button>
+        </div>
+      </div>
+      <div class="rank-card">
+        <h2>排行榜</h2>
+        <div class="rank-list" id="rankList"></div>
+      </div>
+    </section>
+
+    <section class="overlay" id="overlay">
+      <div class="modal">
+        <h2 id="modalTitle">完成啦</h2>
+        <p id="modalText">花园被你整理好了</p>
+        <img id="winPhoto" src="images/love.jpg" alt="通关照片" hidden />
+        <button class="primary" id="modalBtn">继续</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const board = document.querySelector("#board");
+    const boardWrap = document.querySelector("#boardWrap");
+    const game = document.querySelector("#game");
+    const trayEl = document.querySelector("#tray");
+    const toolsEl = document.querySelector("#tools");
+    const toastEl = document.querySelector("#toast");
+    const overlay = document.querySelector("#overlay");
+    const winPhoto = document.querySelector("#winPhoto");
+    const modalTitle = document.querySelector("#modalTitle");
+    const modalText = document.querySelector("#modalText");
+    const modalBtn = document.querySelector("#modalBtn");
+    const menuBtn = document.querySelector("#menuBtn");
+    const restartBtn = document.querySelector("#restartBtn");
+    const musicBtn = document.querySelector("#musicBtn");
+    const startScreen = document.querySelector("#startScreen");
+    const startBtn = document.querySelector("#startBtn");
+    const startMusicBtn = document.querySelector("#startMusicBtn");
+    const rankList = document.querySelector("#rankList");
+    const levelText = document.querySelector("#levelText");
+    const levelName = document.querySelector("#levelName");
+    const remainCount = document.querySelector("#remainCount");
+    const trayCount = document.querySelector("#trayCount");
+    const timerBox = document.querySelector("#timerBox");
+    const timerText = document.querySelector("#timerText");
+
+    const cardFaces = [
+      { id: "rose", label: "玫瑰", short: "玫", emoji: "🌹", color: "#ffd3dc" },
+      { id: "sun", label: "向日葵", short: "葵", emoji: "🌻", color: "#ffe27a" },
+      { id: "tulip", label: "郁金香", short: "郁", emoji: "🌷", color: "#f6c1ff" },
+      { id: "clover", label: "四叶草", short: "草", emoji: "☘️", color: "#b7ef8a" },
+      { id: "seedling", label: "幼苗", short: "苗", emoji: "🌱", color: "#98e6c1" },
+      { id: "cactus", label: "仙人掌", short: "仙", emoji: "🌵", color: "#8edca4" },
+      { id: "mushroom", label: "红蘑菇", short: "蘑", emoji: "🍄", color: "#ffb3a2" },
+      { id: "leaf", label: "落叶", short: "叶", emoji: "🍂", color: "#efb36b" },
+      { id: "bee", label: "蜜蜂", short: "蜂", emoji: "🐝", color: "#ffd34f" },
+      { id: "butterfly", label: "蝴蝶", short: "蝶", emoji: "🦋", color: "#99d7ff" },
+      { id: "snail", label: "蜗牛", short: "蜗", emoji: "🐌", color: "#d7b58b" },
+      { id: "ladybug", label: "瓢虫", short: "瓢", emoji: "🐞", color: "#ff8d8d" },
+      { id: "watering", label: "水壶", short: "壶", emoji: "💧", color: "#8fd7ff" },
+      { id: "basket", label: "花篮", short: "篮", emoji: "🧺", color: "#d79a62" },
+      { id: "glove", label: "手套", short: "套", emoji: "🧤", color: "#8eb7ff" },
+      { id: "shovel", label: "花铲", short: "铲", emoji: "🔱", color: "#cfc4ff" },
+      { id: "photo-sm", label: "笑脸", short: "笑", image: "images/sm.jpg", color: "#65c9ff" },
+      { id: "photo-sad", label: "委屈", short: "委", image: "images/sad.jpg", color: "#ff9ca7" },
+      { id: "photo-confused", label: "疑惑", short: "疑", image: "images/confused.jpg", color: "#c4a1ff" },
+      { id: "photo-mushroom", label: "蘑菇头", short: "头", image: "images/mushroom-head.jpg", color: "#9de08e" },
+      { id: "photo-shrug", label: "那咋了", short: "咋", image: "images/shrug.jpg", color: "#ffc46b" }
+    ];
+
+    const faceMap = new Map(cardFaces.map(face => [face.id, face]));
+    const levelOneTypes = ["rose", "sun", "tulip", "clover", "seedling", "mushroom", "leaf", "bee"];
+    const levelTwoTypes = [
+      "rose", "sun", "tulip", "clover", "seedling", "cactus", "mushroom",
+      "leaf", "bee", "butterfly", "snail", "ladybug", "watering", "basket",
+      "glove", "shovel", "photo-sm", "photo-sad", "photo-confused",
+      "photo-mushroom", "photo-shrug"
+    ];
+    const MAX_TRAY = 7;
+    let level = 1;
+    let tiles = [];
+    let tray = [];
+    let history = null;
+    let toolUsed = { remove: false, undo: false, shuffle: false };
+    let tileSerial = 0;
+    let audioContext = null;
+    let musicOn = false;
+    let musicTimer = null;
+    let gameStarted = false;
+    let elapsedTime = 0;
+    let timerId = null;
+    let startedAt = 0;
+    let roundOver = false;
+    let lastResult = "";
+    let toastTimer = null;
+
+    function ensureAudio() {
+      audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+      if (audioContext.state === "suspended") audioContext.resume();
+      return audioContext;
+    }
+
+    function updateMusicButtons() {
+      const text = musicOn ? "♫" : "♪";
+      musicBtn.textContent = text;
+      startMusicBtn.textContent = text;
+      musicBtn.title = musicOn ? "关闭音乐" : "打开音乐";
+      startMusicBtn.title = musicBtn.title;
+    }
+
+    function playMusicStep(step = 0) {
+      if (!musicOn) return;
+      try {
+        const ctx = ensureAudio();
+        const now = ctx.currentTime;
+        const notes = [392, 494, 523, 659, 587, 523, 494, 440];
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.value = notes[step % notes.length];
+        gain.gain.setValueAtTime(.0001, now);
+        gain.gain.exponentialRampToValueAtTime(.035, now + .05);
+        gain.gain.exponentialRampToValueAtTime(.0001, now + .48);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + .52);
+        musicTimer = setTimeout(() => playMusicStep(step + 1), 640);
+      } catch (error) {
+        console.warn(error);
+      }
+    }
+
+    function setMusic(enabled) {
+      musicOn = enabled;
+      clearTimeout(musicTimer);
+      updateMusicButtons();
+      if (musicOn) playMusicStep();
+    }
+
+    function toggleMusic() {
+      setMusic(!musicOn);
+    }
+
+    function playSound(type) {
+      try {
+        ensureAudio();
+        const now = audioContext.currentTime;
+        const sequence = {
+          click: [[520, .035], [720, .045]],
+          match: [[660, .05], [880, .07], [1180, .08]],
+          win: [[560, .08], [760, .08], [960, .12], [1280, .16]],
+          lose: [[260, .1], [180, .16]],
+          tool: [[430, .06], [610, .09]]
+        }[type] || [[440, .06]];
+
+        sequence.forEach(([freq, duration], index) => {
+          const osc = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+          osc.type = type === "lose" ? "sawtooth" : "sine";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(.0001, now + index * .07);
+          gain.gain.exponentialRampToValueAtTime(.12, now + index * .07 + .012);
+          gain.gain.exponentialRampToValueAtTime(.0001, now + index * .07 + duration);
+          osc.connect(gain).connect(audioContext.destination);
+          osc.start(now + index * .07);
+          osc.stop(now + index * .07 + duration + .02);
+        });
+      } catch (error) {
+        console.warn(error);
+      }
+    }
+
+    function showToast(text) {
+      toastEl.textContent = text;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1400);
+    }
+
+    function formatTime(seconds) {
+      const safeSeconds = Math.max(0, seconds);
+      const minutes = String(Math.floor(safeSeconds / 60)).padStart(2, "0");
+      const rest = String(safeSeconds % 60).padStart(2, "0");
+      return `${minutes}:${rest}`;
+    }
+
+    function updateTimerDisplay() {
+      timerText.textContent = formatTime(elapsedTime);
+      timerBox.classList.remove("time-low");
+    }
+
+    function stopTimer() {
+      clearInterval(timerId);
+      timerId = null;
+    }
+
+    function startTimer() {
+      stopTimer();
+      elapsedTime = 0;
+      startedAt = Date.now();
+      updateTimerDisplay();
+      timerId = setInterval(() => {
+        if (!gameStarted || roundOver) return;
+        elapsedTime += 1;
+        updateTimerDisplay();
+      }, 1000);
+    }
+
+    function getRanks() {
+      try {
+        return JSON.parse(localStorage.getItem("garden-match-ranks") || "[]");
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function saveRank() {
+      const used = Math.max(1, elapsedTime);
+      const score = Math.max(1, 12000 - used * 10) + Object.values(toolUsed).filter(usedTool => !usedTool).length * 80;
+      const entry = {
+        score,
+        used,
+        date: new Date().toLocaleDateString("zh-CN")
+      };
+      const ranks = [...getRanks(), entry]
+        .sort((a, b) => b.score - a.score || a.used - b.used)
+        .slice(0, 5);
+      localStorage.setItem("garden-match-ranks", JSON.stringify(ranks));
+      renderRanks();
+      return entry;
+    }
+
+    function renderRanks() {
+      const ranks = getRanks();
+      if (!ranks.length) {
+        rankList.innerHTML = `<div class="rank-empty">还没有通关记录，先拿下第二关。</div>`;
+        return;
+      }
+      rankList.innerHTML = ranks.map((item, index) => `
+        <div class="rank-item">
+          <span>${index + 1}. ${item.score} 分</span>
+          <span>用时 ${formatTime(item.used || 0)}</span>
+        </div>
+      `).join("");
+    }
+
+    function makeTile(type, x, y, z, rot = 0, concealed = false, stackKey = "", depth = 0, order = 0) {
+      return {
+        id: `tile-${++tileSerial}`,
+        type,
+        x,
+        y,
+        z,
+        rot,
+        concealed,
+        stackKey,
+        depth,
+        order,
+        blockers: [],
+        active: true,
+        locked: false
+      };
+    }
+
+    function repeatedTypes(types, total) {
+      const pile = [];
+      let index = 0;
+      const safeTotal = total - (total % 3);
+      while (pile.length < safeTotal) {
+        const type = types[index % types.length];
+        pile.push(type, type, type);
+        index += 1;
+      }
+      return pile.slice(0, safeTotal);
+    }
+
+    function trimToTriples(positions) {
+      return positions.slice(0, positions.length - (positions.length % 3));
+    }
+
+    function shuffleArray(list) {
+      for (let i = list.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+      }
+      return list;
+    }
+
+    function applyStackBlockers(tileList) {
+      const stackMap = new Map();
+      tileList.forEach(tile => {
+        tile.blockers = [];
+        if (!tile.stackKey) return;
+        if (!stackMap.has(tile.stackKey)) stackMap.set(tile.stackKey, []);
+        stackMap.get(tile.stackKey).push(tile);
+      });
+      stackMap.forEach(stack => {
+        stack.forEach(tile => {
+          tile.blockers = stack
+            .filter(other => other.id !== tile.id && other.depth > tile.depth)
+            .map(other => other.id);
+        });
+      });
+    }
+
+    function refreshLocksFor(tileList) {
+      const activeTiles = tileList.filter(tile => tile.active);
+      const activeIds = new Set(activeTiles.map(tile => tile.id));
+      activeTiles.forEach(tile => {
+        const blockedByStack = tile.blockers.some(id => activeIds.has(id));
+        const blockedByOverlap = activeTiles.some(other => other.id !== tile.id && other.z > tile.z && overlaps(tile, other));
+        tile.locked = blockedByStack || blockedByOverlap;
+      });
+    }
+
+    function tileOrder(tile) {
+      return Number.isFinite(tile.order) ? tile.order : tile.y * 100 + tile.x;
+    }
+
+    function createSolvableTiles(positions, typeIds) {
+      const safePositions = trimToTriples(positions);
+      const plannedTiles = safePositions.map(pos => makeTile("", pos[0], pos[1], pos[2], pos[3], !!pos[4], pos[5] || "", pos[6] || 0, pos[7] ?? pos[1] * 100 + pos[0]));
+      applyStackBlockers(plannedTiles);
+      const removalOrder = [];
+
+      while (plannedTiles.some(tile => tile.active)) {
+        refreshLocksFor(plannedTiles);
+        const freeTiles = plannedTiles
+          .filter(tile => tile.active && !tile.locked)
+          .sort((a, b) => tileOrder(a) - tileOrder(b) || b.z - a.z);
+
+        const chosen = freeTiles.slice(0, 3);
+        if (chosen.length < 3) {
+          break;
+        }
+
+        chosen.forEach(tile => {
+          tile.active = false;
+          removalOrder.push(tile);
+        });
+      }
+
+      const orderedTiles = [
+        ...removalOrder,
+        ...plannedTiles.filter(tile => !removalOrder.includes(tile))
+      ];
+      const deck = repeatedTypes(typeIds, orderedTiles.length);
+      orderedTiles.forEach((tile, index) => {
+        tile.type = deck[index];
+      });
+
+      plannedTiles.forEach(tile => {
+        tile.active = true;
+        tile.locked = false;
+      });
+
+      return plannedTiles;
+    }
+
+    function createLevelOne() {
+      const positions = [
+        [40, 43, 1, -4], [50, 43, 1, 2], [60, 43, 1, 4],
+        [36, 53, 1, 3], [46, 53, 1, -2], [56, 53, 1, 3], [66, 53, 1, -4],
+        [41, 63, 1, 2], [51, 63, 1, -3],
+
+        [45, 37, 2, 4], [55, 37, 2, -3],
+        [40, 48, 2, 1], [50, 48, 2, -2], [60, 48, 2, 3],
+        [45, 58, 2, -4], [55, 58, 2, 2], [65, 58, 2, -2],
+
+        [50, 31, 3, 0], [45, 42, 3, -3], [55, 42, 3, 4],
+        [40, 53, 3, 2], [50, 53, 3, -2], [60, 53, 3, 3],
+        [50, 64, 4, 0]
+      ];
+      return createSolvableTiles(positions, levelOneTypes);
+    }
+
+    function createLevelTwo() {
+      const positions = [];
+
+      const add = (x, y, z, rot = 0, concealed = false, stackKey = "", depth = 0, order = y * 100 + x) => {
+        positions.push([x, y, z, rot, concealed, stackKey, depth, order]);
+      };
+
+      const openingTriples = [
+        [[24, 22], [50, 24], [76, 22]],
+        [[30, 34], [70, 34], [50, 63]],
+        [[24, 52], [50, 42], [76, 52]],
+        [[32, 72], [50, 75], [68, 72]],
+        [[28, 27], [62, 30], [72, 65]],
+        [[36, 58], [50, 32], [64, 58]],
+        [[22, 43], [45, 70], [78, 43]],
+        [[33, 20], [58, 47], [68, 80]]
+      ];
+      openingTriples.forEach((group, groupIndex) => {
+        group.forEach(([x, y], itemIndex) => {
+          add(x, y, 9, [-3, 2, -1][itemIndex], false, "", 0, groupIndex * 3 + itemIndex);
+        });
+      });
+
+      const looseTop = [
+        [20, 39], [28, 47], [37, 23], [42, 68], [58, 22], [61, 49],
+        [73, 45], [80, 39], [22, 68], [36, 78], [64, 78], [78, 68],
+        [31, 30], [46, 52], [55, 37], [69, 26], [27, 62], [75, 61]
+      ];
+      looseTop.forEach(([x, y], index) => add(x, y, 8 + (index % 3) * .08, (index % 5 - 2) * 2, false, "", 0, 40 + index));
+
+      const stackAnchors = [
+        [22, 31], [31, 25], [43, 28], [57, 29], [69, 25], [78, 31],
+        [22, 43], [35, 39], [48, 45], [62, 41], [77, 43],
+        [20, 60], [31, 55], [43, 61], [57, 57], [71, 55], [80, 60],
+        [26, 76], [39, 73], [53, 79], [67, 73], [74, 76],
+        [20, 25], [80, 25], [20, 49], [80, 49], [20, 73], [80, 73],
+        [30, 18], [40, 18], [60, 18], [70, 18],
+        [27, 50], [36, 48], [64, 48], [73, 50]
+      ];
+      stackAnchors.forEach(([x, y], stackIndex) => {
+        const depthCount = stackIndex % 4 === 0 ? 4 : 3;
+        for (let depth = 0; depth < depthCount; depth += 1) {
+          const isTop = depth === depthCount - 1;
+          const offset = depth - (depthCount - 1);
+          const sidePush = x < 22 ? -1 : x > 78 ? 1 : 0;
+          add(
+            x + offset * .9 + sidePush * Math.abs(offset) * .35,
+            y + offset * .55,
+            2 + depth + stackIndex * .02,
+            [-4, 2, -2, 3][(stackIndex + depth) % 4],
+            false,
+            `patch-${stackIndex}`,
+            depth,
+            120 + stackIndex * 5 + depth
+          );
+        }
+      });
+
+      const scatterLayer = [
+        [32, 24], [47, 20], [68, 24],
+        [28, 36], [42, 36], [58, 35], [72, 36],
+        [32, 50], [50, 52], [68, 50],
+        [28, 66], [39, 66], [61, 66], [72, 66]
+      ];
+      scatterLayer.forEach(([x, y], index) => {
+        add(x, y, 5 + (index % 4) * .1, (index % 3 - 1) * 3, false, "", 0, 260 + index);
+      });
+
+      const bottomColumns = [
+        [28, 78], [38, 78], [62, 78], [72, 78],
+        [28, 85], [38, 85], [62, 85], [72, 85]
+      ];
+      bottomColumns.forEach(([x, y], columnIndex) => {
+        for (let depth = 0; depth < 3; depth += 1) {
+          add(
+            x + depth * .45,
+            y - depth * .38,
+            3 + depth + columnIndex * .03,
+            [-2, 1, 3][depth],
+            false,
+            `bottom-column-${columnIndex}`,
+            depth,
+            310 + columnIndex * 4 + depth
+          );
+        }
+      });
+
+      const total = positions.length - (positions.length % 3);
+      return createSolvableTiles(positions.slice(0, total), shuffleArray([...levelTwoTypes]));
+    }
+
+    function overlaps(a, b) {
+      return Math.abs(a.x - b.x) < 8.2 && Math.abs(a.y - b.y) < 7.4;
+    }
+
+    function refreshLocks() {
+      const activeTiles = tiles.filter(tile => tile.active);
+      const activeIds = new Set(activeTiles.map(tile => tile.id));
+      activeTiles.forEach(tile => {
+        const blockedByStack = tile.blockers.some(id => activeIds.has(id));
+        const blockedByOverlap = activeTiles.some(other => other.id !== tile.id && other.z > tile.z && overlaps(tile, other));
+        tile.locked = blockedByStack || blockedByOverlap;
+      });
+    }
+
+    function renderFace(type, small = false) {
+      const face = faceMap.get(type);
+      if (!face) return "";
+      const bg = face.color || "#f8e8a6";
+      if (face.image) {
+        return `
+          <span class="photo-face" style="--face-bg:${bg}">
+            <img src="${face.image}" alt="${face.label}" draggable="false">
+          </span>
+        `;
+      }
+      return `
+        <span class="face-card" style="--face-bg:${bg}">
+          <span class="face-emoji">${face.emoji}</span>
+        </span>
+      `;
+    }
+
+    function render() {
+      refreshLocks();
+      board.innerHTML = "";
+      tiles
+        .filter(tile => tile.active)
+        .sort((a, b) => a.z - b.z)
+        .forEach(tile => {
+          const button = document.createElement("button");
+          button.className = `tile${tile.locked ? " locked" : " available"}${tile.concealed ? " concealed" : ""}`;
+          button.style.left = `${tile.x}%`;
+          button.style.top = `${tile.y}%`;
+          button.style.zIndex = String(Math.round((100 + tile.z) * 100));
+          button.style.setProperty("--rot", `${tile.rot}deg`);
+          button.dataset.id = tile.id;
+          button.title = faceMap.get(tile.type)?.label || tile.type;
+          button.innerHTML = `<span class="tile-icon">${renderFace(tile.type)}</span>`;
+          button.addEventListener("click", () => pickTile(tile.id));
+          board.appendChild(button);
+        });
+
+      trayEl.innerHTML = "";
+      for (let i = 0; i < MAX_TRAY; i += 1) {
+        const slot = document.createElement("div");
+        slot.className = "slot";
+        if (tray[i]) {
+          slot.innerHTML = `<div class="mini">${renderFace(tray[i].type, true)}</div>`;
+        }
+        trayEl.appendChild(slot);
+      }
+
+      remainCount.textContent = tiles.filter(tile => tile.active).length;
+      trayCount.textContent = `${tray.length}/7`;
+      toolsEl.querySelectorAll(".tool").forEach(button => {
+        button.classList.toggle("used", !!toolUsed[button.dataset.tool] || level === 1);
+      });
+    }
+
+    function snapshot() {
+      return {
+        tiles: JSON.parse(JSON.stringify(tiles)),
+        tray: JSON.parse(JSON.stringify(tray)),
+        toolUsed: { ...toolUsed }
+      };
+    }
+
+    function restore(state) {
+      if (!state) return;
+      tiles = JSON.parse(JSON.stringify(state.tiles));
+      tray = JSON.parse(JSON.stringify(state.tray));
+      toolUsed = { ...state.toolUsed, undo: true };
+      render();
+    }
+
+    function pickTile(id) {
+      if (!gameStarted || roundOver) return;
+      const tile = tiles.find(item => item.id === id);
+      if (!tile || !tile.active || tile.locked) {
+        showToast("上面还有牌压着哦");
+        return;
+      }
+      if (tray.length >= MAX_TRAY) {
+        showFail();
+        return;
+      }
+
+      history = snapshot();
+      tile.active = false;
+      tray.push({ type: tile.type, source: tile.id });
+      playSound("click");
+      settleTray();
+      render();
+      checkGameState();
+    }
+
+    function settleTray() {
+      const groups = new Map();
+      tray.forEach((item, index) => {
+        if (!groups.has(item.type)) groups.set(item.type, []);
+        groups.get(item.type).push(index);
+      });
+
+      for (const indexes of groups.values()) {
+        if (indexes.length >= 3) {
+          const remove = new Set(indexes.slice(0, 3));
+          tray = tray.filter((_, index) => !remove.has(index));
+          playSound("match");
+          break;
+        }
+      }
+    }
+
+    function checkGameState() {
+      if (roundOver) return;
+      if (tiles.every(tile => !tile.active) && tray.length === 0) {
+        setTimeout(showWin, 220);
+        return;
+      }
+      if (tray.length >= MAX_TRAY) {
+        setTimeout(showFail, 150);
+      }
+    }
+
+    function showWin() {
+      if (roundOver) return;
+      roundOver = true;
+      lastResult = "win";
+      stopTimer();
+      playSound("win");
+      if (level === 1) {
+        modalTitle.textContent = "第一关完成";
+        modalText.textContent = `用时 ${formatTime(elapsedTime)}，第二关会出现侧边花架和一次性道具。`;
+        winPhoto.hidden = true;
+        modalBtn.textContent = "进入第二关";
+      } else {
+        const rank = saveRank();
+        modalTitle.textContent = "花园通关";
+        modalText.textContent = `所有卡牌都整理完啦。本局 ${rank.score} 分，用时 ${formatTime(rank.used)}。`;
+        winPhoto.hidden = false;
+        modalBtn.textContent = "再玩一次";
+      }
+      overlay.classList.add("show");
+    }
+
+    function showFail(reason = "卡槽满了") {
+      if (roundOver) return;
+      roundOver = true;
+      lastResult = "fail";
+      stopTimer();
+      playSound("lose");
+      modalTitle.textContent = reason;
+      modalText.textContent = "这局差一点，换个顺序再试。";
+      winPhoto.hidden = true;
+      modalBtn.textContent = "重新开始";
+      overlay.classList.add("show");
+    }
+
+    function useTool(name) {
+      if (!gameStarted || roundOver || level !== 2) return;
+      if (toolUsed[name]) {
+        showToast("这个道具本局已经用过啦");
+        return;
+      }
+      if (name === "remove") {
+        if (tray.length === 0) {
+          showToast("卡槽里还没有牌");
+          return;
+        }
+        history = snapshot();
+        const moved = tray.splice(0, Math.min(3, tray.length));
+        moved.forEach((item, index) => {
+          const x = 38 + index * 12;
+          tiles.push(makeTile(item.type, x, 82, 8 + index, index === 1 ? 0 : index ? 4 : -4, false));
+        });
+        toolUsed.remove = true;
+        showToast("已移出最多三张卡");
+      }
+      if (name === "undo") {
+        if (!history) {
+          showToast("还没有可以撤回的操作");
+          return;
+        }
+        playSound("tool");
+        restore(history);
+        showToast("已撤回上一步");
+        history = null;
+        return;
+      }
+      if (name === "shuffle") {
+        if (tray.length > 0) {
+          showToast("卡槽清空后再洗牌");
+          return;
+        }
+        const active = tiles.filter(tile => tile.active);
+        if (active.length < 2) {
+          showToast("剩余卡牌太少啦");
+          return;
+        }
+        history = snapshot();
+        const oldSerial = tileSerial;
+        const positions = active.map(tile => [tile.x, tile.y, tile.z, tile.rot, tile.concealed, tile.stackKey, tile.depth]);
+        const planned = createSolvableTiles(positions, shuffleArray([...levelTwoTypes]));
+        tileSerial = oldSerial;
+        active.forEach((tile, index) => {
+          tile.type = planned[index].type;
+          tile.rot = Math.max(-5, Math.min(5, tile.rot + (Math.random() * 6 - 3)));
+        });
+        applyStackBlockers(tiles);
+        toolUsed.shuffle = true;
+        showToast("已按可通关路线洗牌");
+      }
+      playSound("tool");
+      render();
+      checkGameState();
+    }
+
+    function setupLevel(nextLevel, shouldStartTimer = gameStarted) {
+      level = nextLevel;
+      tileSerial = 0;
+      tray = [];
+      history = null;
+      roundOver = false;
+      lastResult = "";
+      toolUsed = { remove: false, undo: false, shuffle: false };
+      game.classList.toggle("level-two", level === 2);
+      levelText.textContent = `第 ${level} 关`;
+      levelName.textContent = level === 1 ? "新手花圃" : "繁花迷阵";
+      boardWrap.style.setProperty("--tile-size", level === 1 ? "56px" : "54px");
+      document.documentElement.style.setProperty("--tile-size", level === 1 ? "56px" : "54px");
+      tiles = level === 1 ? createLevelOne() : createLevelTwo();
+      overlay.classList.remove("show");
+      elapsedTime = 0;
+      if (shouldStartTimer) {
+        startTimer();
+      } else {
+        stopTimer();
+        updateTimerDisplay();
+      }
+      render();
+      if (gameStarted) showToast(level === 1 ? "先从小花圃开始" : "第二关：道具每个只能用一次");
+    }
+
+    modalBtn.addEventListener("click", () => {
+      if (lastResult === "win" && level === 1) {
+        setupLevel(2);
+      } else if (lastResult === "win" && level === 2) {
+        setupLevel(1);
+      } else {
+        setupLevel(level);
+      }
+    });
+
+    function beginGame() {
+      gameStarted = true;
+      startScreen.classList.add("hidden");
+      setupLevel(1, true);
+      if (musicOn) setMusic(true);
+    }
+
+    function backToMenu() {
+      gameStarted = false;
+      roundOver = true;
+      stopTimer();
+      overlay.classList.remove("show");
+      startScreen.classList.remove("hidden");
+      renderRanks();
+      setupLevel(1, false);
+    }
+
+    menuBtn.addEventListener("click", backToMenu);
+    restartBtn.addEventListener("click", () => {
+      if (!gameStarted) {
+        beginGame();
+        return;
+      }
+      setupLevel(level);
+    });
+    startBtn.addEventListener("click", beginGame);
+    musicBtn.addEventListener("click", toggleMusic);
+    startMusicBtn.addEventListener("click", toggleMusic);
+    toolsEl.addEventListener("click", event => {
+      const button = event.target.closest(".tool");
+      if (button) useTool(button.dataset.tool);
+    });
+    window.addEventListener("resize", () => render());
+
+    renderRanks();
+    updateMusicButtons();
+    setupLevel(1, false);
+  </script>
+</body>
+</html>
